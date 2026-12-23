@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F4E66">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="light">
+<title>我的事务</title>
+<style>
+  :root{
+    --ink:#12232E; --muted:#6B7B8A; --line:#DCE4EA; --line-strong:#CFDDE4;
+    --brand:#1F4E66; --brand-2:#2E6A85; --bg:#F2F5F7; --card:#FFFFFF;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    height:100vh; height:100dvh; display:flex; flex-direction:column;
+    overflow:hidden; background:var(--bg); color:var(--ink);
+    font:16px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent;
+  }
+  button{font:inherit; color:inherit; cursor:pointer; touch-action:manipulation}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{
+    flex:none; display:flex; align-items:center; gap:10px;
+    padding:calc(8px + env(safe-area-inset-top)) 14px 9px;
+    background:linear-gradient(135deg,#255C77,#183F53); color:#fff;
+  }
+  .brand{display:flex; align-items:center; gap:9px; min-width:0}
+  .brand .mark{
+    width:27px;height:27px;border-radius:8px;background:rgba(255,255,255,.16);
+    display:grid;place-items:center;font-size:13px;flex:none;
+  }
+  .brand h1{font-size:17px;font-weight:650;margin:0;letter-spacing:.5px;white-space:nowrap}
+  .saved{
+    margin-left:auto; font-size:12px; color:#CFE3EC; white-space:nowrap;
+    display:flex; align-items:center; gap:5px;
+  }
+  .saved i{width:6px;height:6px;border-radius:50%;background:#7FD1A3;display:inline-block}
+
+  /* ---------- 提示 ---------- */
+  .tip{
+    flex:none; display:flex; align-items:center; gap:8px; font-size:12.5px; line-height:1.45;
+    padding:8px 12px; background:#FFF8E6; color:#7A5A12; border-bottom:1px solid #F0E3BF;
+  }
+  .tip button{
+    margin-left:auto; flex:none; background:none; border:1px solid #E0CE9C; border-radius:999px;
+    padding:4px 11px; font-size:12px; color:#7A5A12;
+  }
+  .tip[hidden]{display:none}
+
+  /* ---------- 表格 ---------- */
+  .sheet{flex:1 1 auto; overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch}
+  table{border-collapse:separate; border-spacing:0; width:100%; table-layout:fixed; background:var(--card)}
+  col.c-item{width:auto}
+  col.c-note{width:auto}
+  col.c-del{width:44px}
+
+  thead th{
+    position:sticky; top:0; z-index:5; background:#E9F0F5; color:#2A5468;
+    font-size:12.5px; font-weight:650; letter-spacing:.4px; text-align:left;
+    padding:11px 10px; border-bottom:2px solid var(--line-strong); white-space:nowrap;
+  }
+  thead th.c-del{text-align:center; padding:11px 0; font-size:11px; letter-spacing:0; color:#9BAEBA}
+
+  tbody td{
+    padding:0; border-bottom:1px solid var(--line); border-right:1px solid #EDF2F5;
+    background:var(--card); vertical-align:top;
+  }
+  tbody td:last-child{border-right:0}
+  td.c-del{text-align:center}
+
+  td textarea{
+    display:block; width:100%; min-height:46px; border:0; outline:0; background:transparent;
+    font:inherit; font-size:16px; line-height:1.45; color:var(--ink);
+    padding:11px 10px; resize:none; overflow:hidden; white-space:pre-wrap; word-break:break-word;
+  }
+  td.c-item textarea{font-weight:500}
+  td:focus-within{background:#EFF7FB; box-shadow:inset 0 0 0 2px var(--brand-2)}
+  tbody tr + tr textarea::placeholder{color:transparent}
+  td textarea::placeholder{color:#C3D0D9}
+
+  /* 删除 */
+  .del{
+    width:32px;height:32px;border-radius:9px;border:0;background:transparent;
+    color:#B4C3CD; font-size:14px; line-height:1;
+  }
+  .del:active{background:#FBE4E4;color:#C0392B}
+
+  /* ---------- 底部 ---------- */
+  .foot{
+    flex:none; background:var(--card); border-top:1px solid var(--line);
+    padding:8px 12px calc(8px + env(safe-area-inset-bottom));
+    box-shadow:0 -6px 16px rgba(18,35,46,.05);
+  }
+  .count{font-size:13px; color:var(--muted); padding:1px 2px 8px}
+  .count b{color:var(--brand); font-weight:650; font-variant-numeric:tabular-nums}
+  .actions{display:flex; gap:8px}
+  .btn{
+    height:42px; border-radius:11px; border:1px solid var(--line-strong); background:#fff;
+    color:#28505F; font-size:14px; padding:0 14px; white-space:nowrap;
+  }
+  .btn:active{background:#F2F6F8}
+  .btn.primary{
+    flex:1 1 auto; border:0; color:#fff; font-weight:650;
+    background:linear-gradient(180deg,#2F7192,#1F4E66);
+    box-shadow:0 2px 8px rgba(31,78,102,.25);
+  }
+  .btn.primary:active{background:#1B4356}
+
+  /* ---------- 气泡 ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:calc(88px + env(safe-area-inset-bottom)); transform:translate(-50%,10px);
+    display:flex; align-items:center; gap:12px;
+    background:rgba(18,35,46,.93); color:#fff; font-size:13px; line-height:1.4; padding:9px 14px;
+    border-radius:10px; opacity:0; pointer-events:none; transition:.22s; z-index:50; max-width:86vw;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0); pointer-events:auto}
+  .toast button{
+    flex:none; border:0; background:none; color:#8FD6FF; font-size:13px; font-weight:650;
+    text-decoration:underline; padding:2px 2px;
+  }
+
+  /* ---------- 打印 ---------- */
+  @page{size:A4 portrait; margin:14mm}
+  @media print{
+    body{height:auto; display:block; background:#fff}
+    .topbar,.foot,.tip,.toast{display:none !important}
+    .sheet{overflow:visible}
+    thead th{position:static; background:#E9F0F5 !important; print-color-adjust:exact; -webkit-print-color-adjust:exact; font-size:12px}
+    td textarea{font-size:12px; padding:6px 8px}
+    td,tr{page-break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="mark">▤</span>
+    <h1>我的事务</h1>
+  </div>
+  <div class="saved" id="saved"><i></i><span id="savedText">自动保存</span></div>
+</header>
+
+<div class="tip" id="tip">
+  点格子直接改，自动存在本机；回车跳到下一条。
+  <button type="button" id="tipClose">知道了</button>
+</div>
+
+<main class="sheet" id="sheet">
+  <table>
+    <colgroup>
+      <col class="c-item"><col class="c-note"><col class="c-del">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>事务</th>
+        <th>备注</th>
+        <th class="c-del">删</th>
+      </tr>
+    </thead>
+    <tbody id="tbody">
+      <tr>
+        <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+        <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+        <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+      </tr>
+      <tr>
+        <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+        <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+        <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+      </tr>
+      <tr>
+        <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+        <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+        <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+      </tr>
+      <tr>
+        <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+        <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+        <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+      </tr>
+      <tr>
+        <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+        <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+        <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+      </tr>
+      <tr>
+        <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+        <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+        <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+      </tr>
+      <tr>
+        <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+        <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+        <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+      </tr>
+      <tr>
+        <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+        <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+        <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+      </tr>
+    </tbody>
+  </table>
+</main>
+
+<footer class="foot">
+  <div class="count">共 <b id="tCount">0</b> 条</div>
+  <div class="actions">
+    <button class="btn primary" type="button" id="addRow">＋ 添加一条</button>
+    <button class="btn" type="button" id="exportCsv">导出 CSV</button>
+    <button class="btn" type="button" id="printBtn">打印</button>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<template id="rowTpl">
+  <tr>
+    <td class="c-item"><textarea data-k="item" rows="1" aria-label="事务" placeholder="写下要做的事"></textarea></td>
+    <td class="c-note"><textarea data-k="note" rows="1" aria-label="备注" placeholder="补充说明（可留空）"></textarea></td>
+    <td class="c-del"><button class="del" type="button" aria-label="删除这一条" title="删除这一条">✕</button></td>
+  </tr>
+</template>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'mobile-sheet-v1';
+  var tbody = document.getElementById('tbody');
+  var tpl = document.getElementById('rowTpl');
+  var savedText = document.getElementById('savedText');
+  var toastEl = document.getElementById('toast');
+  var storage = null;
+
+  try {
+    localStorage.setItem('__t', '1');
+    localStorage.removeItem('__t');
+    storage = localStorage;
+  } catch (e) { storage = null; }
+
+  function autoSize(el) {
+    el.style.height = 'auto';
+    var h = el.scrollHeight;
+    el.style.height = Math.min(h, 260) + 'px';
+    el.style.overflowY = h > 260 ? 'auto' : 'hidden';
+  }
+
+  function addRow(data, focusKey) {
+    var frag = tpl.content.cloneNode(true);
+    var tr = frag.querySelector('tr');
+    tbody.appendChild(frag);
+    if (data) {
+      tr.querySelectorAll('[data-k]').forEach(function (el) {
+        var v = data[el.dataset.k];
+        if (v != null) el.value = v;
+      });
+    }
+    tr.querySelectorAll('textarea').forEach(autoSize);
+    if (focusKey) {
+      var t = tr.querySelector('[data-k="' + focusKey + '"]');
+      if (t) setTimeout(function () { t.focus(); }, 30);
+    }
+    return tr;
+  }
+
+  function rowData(tr) {
+    var o = {};
+    tr.querySelectorAll('[data-k]').forEach(function (el) { o[el.dataset.k] = el.value.trim(); });
+    return o;
+  }
+
+  function readRows() {
+    var out = [];
+    for (var i = 0; i < tbody.rows.length; i++) out.push(rowData(tbody.rows[i]));
+    return out;
+  }
+
+  function filled(o) { return !!(o.item || o.note); }
+
+  function updateCount() {
+    var n = 0;
+    readRows().forEach(function (o) { if (filled(o)) n++; });
+    document.getElementById('tCount').textContent = n;
+  }
+
+  var saveTimer = null;
+  function save(now) {
+    clearTimeout(saveTimer);
+    var doSave = function () {
+      var d = new Date();
+      var hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2);
+      try {
+        if (storage) storage.setItem(KEY, JSON.stringify({ v: 2, rows: readRows() }));
+        savedText.textContent = (storage ? '已保存 ' : '未保存 ') + hh + ':' + mm;
+      } catch (e) {
+        savedText.textContent = '保存失败';
+      }
+    };
+    if (now) doSave(); else saveTimer = setTimeout(doSave, 350);
+  }
+
+  function load() {
+    var saved = null;
+    try { saved = storage ? JSON.parse(storage.getItem(KEY) || 'null') : null; } catch (e) { saved = null; }
+    if (saved && saved.rows && saved.rows.length) {
+      tbody.innerHTML = '';
+      saved.rows.forEach(function (o) { addRow(o); });
+    }
+    updateCount();
+  }
+
+  var toastTimer = null, toastAction = null;
+  function hideToast() {
+    toastEl.classList.remove('show');
+    clearTimeout(toastTimer);
+    toastAction = null;
+  }
+  function toast(msg, actionLabel, onAction) {
+    toastEl.innerHTML = '';
+    var span = document.createElement('span');
+    span.textContent = msg;
+    toastEl.appendChild(span);
+    toastAction = onAction || null;
+    if (actionLabel) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = actionLabel;
+      b.addEventListener('click', function () {
+        var fn = toastAction;
+        hideToast();
+        if (fn) fn();
+      });
+      toastEl.appendChild(b);
+    }
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, actionLabel ? 6000 : 2400);
+  }
+
+  /* ---------- 事件 ---------- */
+  tbody.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el.matches('textarea')) return;
+    autoSize(el);
+    updateCount(); save();
+  });
+
+  tbody.addEventListener('click', function (e) {
+    var btn = e.target.closest('.del');
+    if (!btn) return;
+    var tr = btn.closest('tr');
+    var idx = Array.prototype.indexOf.call(tbody.rows, tr);
+    var data = rowData(tr);
+    var hadContent = filled(data);
+    tr.remove();
+    if (!tbody.rows.length) addRow();
+    updateCount(); save(true);
+    if (hadContent) {
+      toast('已删除一条', '撤销', function () {
+        var nt = addRow(data);
+        var ref = tbody.rows[idx];
+        if (ref && ref !== nt) tbody.insertBefore(nt, ref);
+        updateCount(); save(true);
+      });
+    }
+  });
+
+  /* 回车：最后一行回车 → 新增一条；否则跳到下一条同一列 */
+  tbody.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var el = e.target;
+    if (!el.matches('textarea')) return;
+    if (e.shiftKey) return;          /* Shift + 回车 = 换行 */
+    e.preventDefault();
+    var key = el.dataset.k;
+    var idx = Array.prototype.indexOf.call(tbody.rows, el.closest('tr'));
+    if (idx === tbody.rows.length - 1) {
+      addRow(null, key);
+      updateCount();
+    } else {
+      var next = tbody.rows[idx + 1].querySelector('[data-k="' + key + '"]');
+      if (next) next.focus();
+    }
+  });
+
+  document.getElementById('addRow').addEventListener('click', function () {
+    var tr = addRow();
+    updateCount();
+    setTimeout(function () {
+      tr.querySelector('[data-k="item"]').focus();
+      tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 40);
+    save(true);
+  });
+
+  document.getElementById('exportCsv').addEventListener('click', function () {
+    var rows = readRows().filter(filled);
+    if (!rows.length) { toast('还没有内容可以导出'); return; }
+    var lines = [['序号', '事务', '备注']];
+    rows.forEach(function (o, i) { lines.push([i + 1, o.item, o.note]); });
+    var esc = function (v) {
+      var s = String(v == null ? '' : v);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    var csv = '\uFEFF' + lines.map(function (r) { return r.map(esc).join(','); }).join('\r\n');
+    var d = new Date();
+    var stamp = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+    var name = '我的事务-' + stamp + '.csv';
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    try {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+      toast('已导出 ' + name + '，WPS / Excel 都能打开');
+    } catch (err) {
+      toast('导出失败，可以长按表格复制内容');
+    }
+  });
+
+  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
+
+  var tip = document.getElementById('tip');
+  try { if (storage && storage.getItem('mobile-sheet-tip') === '1') tip.hidden = true; } catch (e) {}
+  document.getElementById('tipClose').addEventListener('click', function () {
+    tip.hidden = true;
+    try { if (storage) storage.setItem('mobile-sheet-tip', '1'); } catch (e) {}
+  });
+
+  window.addEventListener('pagehide', function () { save(true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') save(true);
+  });
+
+  load();
+  tbody.querySelectorAll('textarea').forEach(autoSize);
+  window.addEventListener('resize', function () {
+    tbody.querySelectorAll('textarea').forEach(autoSize);
+  });
+
+  if (!storage) {
+    savedText.textContent = '本次不保存';
+    toast('这个浏览器禁止了本地存储：内容不会自动保存，请用「导出 CSV」留存');
+  }
+  window.__sheetReady = true;
+})();
+</script>
+</body>
+</html>
